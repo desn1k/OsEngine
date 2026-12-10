@@ -1,0 +1,46 @@
+
+name: Build OsEngine
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Show .NET version
+        run: dotnet --info
+
+      - name: Find solution
+        id: solution
+        shell: pwsh
+        run: |
+          $sln = Get-ChildItem -Path . -Filter *.sln -Recurse |
+            Select-Object -First 1
+          if (!$sln) {
+            throw "Solution file not found"
+          }
+          echo "path=$($sln.FullName)" >> $env:GITHUB_OUTPUT
+
+      - name: Build
+        run: dotnet build "${{ steps.solution.outputs.path }}" -c Release
+
+      - name: Upload OsEngine
+        uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: OsEngine-Release
+          path: project/OsEngine/bin/Release/
